@@ -357,6 +357,32 @@ export class WaveBrowserWindow extends BaseWindow {
         });
         waveWindowMap.set(waveWindow.oid, this);
         setTimeout(() => globalEvents.emit("windows-updated"), 50);
+        waveEventSubscribeSingle({
+            eventType: "workspace:update",
+            handler: () => {
+                fireAndForget(() => this.updateWindowTitle());
+            },
+        });
+    }
+
+    async updateWindowTitle() {
+        if (this.isDestroyed()) {
+            return;
+        }
+        try {
+            const workspace = await WorkspaceService.GetWorkspace(this.workspaceId);
+            const tabId = this.activeTabView?.waveTabId;
+            let tabName: string;
+            if (tabId != null) {
+                const tab = (await ObjectService.GetObject("tab:" + tabId)) as Tab;
+                tabName = tab?.name;
+            }
+            const workspaceName = workspace?.name || "Wave";
+            const title = tabName ? `${workspaceName} — ${tabName}` : workspaceName;
+            this.setTitle(title);
+        } catch (e) {
+            console.log("updateWindowTitle error", e);
+        }
     }
 
     private closeAllDevTools() {
@@ -487,6 +513,7 @@ export class WaveBrowserWindow extends BaseWindow {
         }
         this.activeTabView = tabView;
         this.allLoadedTabViews.set(tabView.waveTabId, tabView);
+        fireAndForget(() => this.updateWindowTitle());
         if (!tabInitialized) {
             console.log("initializing a new tab", primaryStartupTab ? "(primary startup)" : "");
             await this.initializeTab(tabView, primaryStartupTab);
